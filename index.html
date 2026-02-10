@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학부모 상담 관리 시스템</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root {
+  --primary: #1e3a5f;
+  --primary-light: #e8eef6;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --success: #10b981;
+  --success-light: #d1fae5;
+  --warning: #f59e0b;
+  --warning-light: #fef3c7;
+  --danger: #ef4444;
+  --danger-light: #fee2e2;
+  --orange: #f97316;
+  --orange-light: #ffedd5;
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --border: #e5e7eb;
+  --text: #1f2937;
+  --text-secondary: #6b7280;
+  --text-muted: #9ca3af;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ═══ 헤더 ═══ */
+.app-header {
+  background: var(--primary);
+  color: #fff;
+  padding: 0 20px;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+.header-inner {
+  max-width: 1200px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.app-header h1 {
+  font-size: 17px; font-weight: 700; padding: 14px 0;
+  letter-spacing: -0.3px;
+}
+.tab-nav {
+  display: flex; gap: 2px; overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tab-nav button {
+  background: none; border: none;
+  padding: 14px 16px; font-size: 13px; font-weight: 500;
+  color: rgba(255,255,255,0.6); cursor: pointer;
+  white-space: nowrap; transition: all 0.2s;
+  border-bottom: 3px solid transparent;
+  position: relative;
+}
+.tab-nav button:hover { color: rgba(255,255,255,0.9); }
+.tab-nav button.active {
+  color: #fff; font-weight: 700;
+  border-bottom-color: var(--accent);
+}
+
+/* ═══ 탭 콘텐츠 ═══ */
+.tab-content { display: none; padding: 20px; max-width: 1200px; margin: 0 auto; }
+.tab-content.active { display: block; }
+
+/* ═══ 카드 ═══ */
+.card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 20px; margin-bottom: 16px;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+}
+.card-title {
+  font-size: 15px; font-weight: 700; color: var(--text);
+  margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+.card-title::before { font-size: 16px; }
+
+/* ═══ 요약 카드 ═══ */
+.summary-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.summary-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 20px; text-align: center;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.summary-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.summary-card .icon { font-size: 24px; margin-bottom: 8px; }
+.summary-card .value { font-size: 28px; font-weight: 800; color: var(--primary); }
+.summary-card .label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; font-weight: 500; }
+.summary-card.warn .value { color: var(--danger); }
+
+/* ═══ 막대 그래프 ═══ */
+.bar-row { display: flex; align-items: center; margin-bottom: 10px; font-size: 13px; }
+.bar-label { width: 72px; text-align: right; padding-right: 10px; color: var(--text-secondary); flex-shrink: 0; font-weight: 500; }
+.bar-track { flex: 1; background: var(--bg); border-radius: 6px; height: 24px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 6px; transition: width 0.6s ease; background: var(--accent); }
+.bar-value { width: 40px; text-align: right; padding-left: 8px; color: var(--text-secondary); font-weight: 700; font-size: 13px; flex-shrink: 0; }
+
+/* ═══ 폼 요소 ═══ */
+.form-group { margin-bottom: 16px; }
+.form-group > label {
+  display: block; font-size: 13px; font-weight: 600;
+  color: var(--text-secondary); margin-bottom: 6px;
+}
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+input[type="text"], input[type="date"], input[type="time"], select, textarea {
+  width: 100%; padding: 10px 14px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 14px; font-family: inherit; background: #fff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  color: var(--text);
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+textarea { resize: vertical; min-height: 70px; }
+
+/* 라디오 & 체크박스 */
+.radio-group, .checkbox-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-group label, .checkbox-group label {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-weight: 500; font-size: 13px; cursor: pointer;
+  padding: 7px 14px; border: 1.5px solid var(--border); border-radius: 20px;
+  transition: all 0.2s; background: #fff;
+}
+.radio-group label:hover, .checkbox-group label:hover { border-color: var(--accent); background: var(--primary-light); }
+.radio-group label:has(input:checked), .checkbox-group label:has(input:checked) {
+  border-color: var(--accent); background: var(--primary-light); color: var(--accent); font-weight: 700;
+}
+.radio-group input, .checkbox-group input { display: none; }
+
+/* 버튼 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 20px; border: none; border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  font-family: inherit;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); box-shadow: var(--shadow-md); }
+.btn-secondary { background: var(--bg); color: var(--text-secondary); border: 1.5px solid var(--border); }
+.btn-secondary:hover { background: var(--border); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #059669; }
+.btn-sm { padding: 6px 14px; font-size: 12px; }
+.btn-lg { padding: 12px 28px; font-size: 15px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ═══ 테이블 ═══ */
+.table-wrap { overflow-x: auto; border-radius: var(--radius-sm); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th {
+  text-align: left; padding: 12px 14px;
+  background: var(--primary); color: #fff;
+  font-weight: 600; font-size: 12px; letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+thead th:first-child { border-radius: var(--radius-sm) 0 0 0; }
+thead th:last-child { border-radius: 0 var(--radius-sm) 0 0; }
+tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr { cursor: pointer; transition: background 0.15s; }
+tbody tr:hover { background: var(--primary-light); }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ═══ 태그 & 뱃지 ═══ */
+.tag {
+  display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 11px; font-weight: 600; margin-right: 3px; margin-bottom: 2px;
+}
+.tag-cat { background: var(--primary-light); color: var(--primary); }
+.badge-sentiment { font-size: 18px; }
+.badge-churn {
+  display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 11px; font-weight: 700;
+}
+.churn-낮음 { background: var(--success-light); color: #065f46; }
+.churn-주의 { background: var(--warning-light); color: #92400e; }
+.churn-높음 { background: var(--orange-light); color: #9a3412; }
+.churn-긴급 { background: var(--danger-light); color: #991b1b; }
+
+/* ═══ 모달 ═══ */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5); z-index: 200;
+  justify-content: center; align-items: flex-start;
+  padding: 24px; overflow-y: auto;
+  backdrop-filter: blur(2px);
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--card); border-radius: var(--radius); width: 100%; max-width: 700px;
+  max-height: 90vh; overflow-y: auto; padding: 28px; margin-top: 32px;
+  box-shadow: var(--shadow-lg); animation: modalIn 0.2s ease;
+}
+@keyframes modalIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+}
+.modal-header h3 { font-size: 17px; font-weight: 700; }
+.modal-close {
+  background: var(--bg); border: none; font-size: 18px; cursor: pointer;
+  color: var(--text-secondary); width: 32px; height: 32px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.modal-close:hover { background: var(--danger-light); color: var(--danger); }
+.modal-section { margin-bottom: 16px; }
+.modal-section h4 {
+  font-size: 12px; font-weight: 700; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;
+}
+.modal-section p { font-size: 14px; white-space: pre-wrap; line-height: 1.7; }
+
+/* ═══ 후속조치 행 ═══ */
+.action-item-row {
+  display: grid; grid-template-columns: 1fr 120px 130px 36px; gap: 8px;
+  margin-bottom: 8px; align-items: center;
+}
+.action-item-row .remove-action {
+  background: none; border: none; color: var(--text-muted); font-size: 18px;
+  cursor: pointer; text-align: center; border-radius: 50%; width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+}
+.action-item-row .remove-action:hover { color: var(--danger); background: var(--danger-light); }
+
+/* ═══ 접기 ═══ */
+.collapsible-header {
+  cursor: pointer; font-size: 13px; color: var(--text-secondary);
+  user-select: none; font-weight: 600; padding: 8px 0;
+  display: flex; align-items: center; gap: 6px;
+}
+.collapsible-header::before { content: "▸"; transition: transform 0.2s; }
+.collapsible-header.open::before { transform: rotate(90deg); }
+.collapsible-body { display: none; padding-top: 8px; }
+.collapsible-body.open { display: block; }
+
+/* ═══ 필터 바 ═══ */
+.filter-bar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+}
+.filter-bar .form-group { margin-bottom: 0; }
+.filter-bar input, .filter-bar select { font-size: 13px; padding: 8px 10px; }
+
+/* ═══ 타임라인 ═══ */
+.timeline { position: relative; padding-left: 28px; }
+.timeline::before {
+  content: ""; position: absolute; left: 9px; top: 4px; bottom: 4px;
+  width: 2px; background: var(--border);
+}
+.timeline-item {
+  position: relative; margin-bottom: 16px; padding: 14px 16px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); transition: box-shadow 0.2s;
+}
+.timeline-item:hover { box-shadow: var(--shadow-md); }
+.timeline-item::before {
+  content: ""; position: absolute; left: -23px; top: 18px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--card);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.timeline-date { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; font-weight: 500; }
+.timeline-summary { font-size: 13px; margin-bottom: 6px; color: var(--text); }
+
+/* ═══ 검색 드롭다운 ═══ */
+.searchable-select { position: relative; }
+.searchable-select .dropdown {
+  display: none; position: absolute; top: 100%; left: 0; right: 0;
+  background: var(--card); border: 1.5px solid var(--accent); border-top: none;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  max-height: 220px; overflow-y: auto; z-index: 50;
+  box-shadow: var(--shadow-md);
+}
+.searchable-select .dropdown.open { display: block; }
+.searchable-select .dropdown-item {
+  padding: 10px 14px; cursor: pointer; font-size: 13px;
+  transition: background 0.1s;
+}
+.searchable-select .dropdown-item:hover { background: var(--primary-light); }
+
+/* ═══ 토스트 ═══ */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+  padding: 12px 24px; border-radius: var(--radius-sm); color: #fff;
+  font-size: 14px; font-weight: 600; z-index: 300;
+  opacity: 0; transition: all 0.3s ease;
+  box-shadow: var(--shadow-lg);
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+.toast.success { background: var(--success); }
+.toast.error { background: var(--danger); }
+
+/* ═══ 학생 요약 ═══ */
+.student-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+.student-summary .item {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; text-align: center; box-shadow: var(--shadow);
+}
+.student-summary .item .label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.student-summary .item .value { font-size: 20px; font-weight: 800; margin-top: 4px; color: var(--primary); }
+.keyword-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+.keyword-tag {
+  padding: 5px 12px; background: var(--primary-light); border-radius: 14px;
+  font-size: 12px; color: var(--primary); font-weight: 600;
+}
+
+/* 상태 셀렉트 */
+.status-select {
+  padding: 5px 8px; border: 1.5px solid var(--border); border-radius: 6px;
+  font-size: 12px; background: #fff; font-family: inherit;
+}
+.overdue { background: var(--danger-light) !important; }
+.overdue td { color: #991b1b !important; }
+
+/* ═══ 섹션 구분 ═══ */
+.section-divider {
+  font-size: 13px; font-weight: 700; color: var(--text-secondary);
+  padding: 12px 0 8px; margin: 8px 0 16px; border-bottom: 2px solid var(--border);
+  display: flex; align-items: center; gap: 6px;
+}
+
+/* ═══ 반응형 ═══ */
+@media (max-width: 768px) {
+  .summary-cards { grid-template-columns: repeat(2, 1fr); }
+  .form-row, .form-row-3 { grid-template-columns: 1fr; }
+  .action-item-row { grid-template-columns: 1fr; }
+  .filter-bar { flex-direction: column; }
+  .student-summary { grid-template-columns: 1fr; }
+  .tab-nav button { padding: 12px 10px; font-size: 12px; }
+  .modal { margin-top: 8px; padding: 20px; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .app-header h1 { padding: 10px 0 0; }
+  table { font-size: 12px; }
+  thead th, tbody td { padding: 8px 10px; }
+  .bar-label { width: 60px; font-size: 12px; }
+}
+@media (max-width: 480px) {
+  .summary-cards { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .summary-card { padding: 14px; }
+  .summary-card .value { font-size: 22px; }
+  .app-header h1 { font-size: 15px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ 헤더 ═══ -->
+<header class="app-header">
+  <div class="header-inner">
+    <h1>📋 학부모 상담 관리</h1>
+    <nav class="tab-nav" id="tabNav">
+      <button class="active" data-tab="dashboard">대시보드</button>
+      <button data-tab="register">상담 등록</button>
+      <button data-tab="list">상담 목록</button>
+      <button data-tab="history">학생별 이력</button>
+      <button data-tab="actions">후속 조치</button>
+    </nav>
+  </div>
+</header>
+
+<!-- ═══ 탭 1: 대시보드 ═══ -->
+<div class="tab-content active" id="tab-dashboard">
+  <div class="summary-cards">
+    <div class="summary-card">
+      <div class="icon">📊</div>
+      <div class="value" id="statTotal">0</div>
+      <div class="label">이번 달 상담</div>
+    </div>
+    <div class="summary-card warn">
+      <div class="icon">⏳</div>
+      <div class="value" id="statPending">0</div>
+      <div class="label">미처리 건</div>
+    </div>
+    <div class="summary-card">
+      <div class="icon">😊</div>
+      <div class="value" id="statSentiment">-</div>
+      <div class="label">평균 감정지수</div>
+    </div>
+    <div class="summary-card warn">
+      <div class="icon">⚠️</div>
+      <div class="value" id="statChurn">0</div>
+      <div class="label">이탈 주의</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div class="card">
+      <div class="card-title">📊 카테고리별 상담 비중</div>
+      <div id="chartCategory"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">👩‍🏫 강사별 상담 건수</div>
+      <div id="chartCounselor"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🕐 최근 상담 5건</div>
+    <div class="table-wrap">
+      <table><thead><tr><th>날짜</th><th>학생</th><th>요약</th><th>감정</th></tr></thead>
+      <tbody id="recentList"></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🚨 이탈 위험 학생</div>
+    <div class="table-wrap">
+      <table><thead><tr><th>학생</th><th>위험도</th><th>최근 상담일</th><th>판단 근거</th></tr></thead>
+      <tbody id="churnList"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 탭 2: 상담 등록 ═══ -->
+<div class="tab-content" id="tab-register">
+  <div class="card">
+    <div class="card-title">🤖 Gemini 분석 결과 자동 채우기</div>
+    <div class="form-group">
+      <textarea id="geminiRaw" rows="5" placeholder="Gemini 분석 결과를 여기에 붙여넣으세요...&#10;&#10;---상담기본정보---&#10;학생이름: 홍길동&#10;..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" onclick="parseGemini()">✨ 자동 채우기</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('geminiRaw').value=''">초기화</button>
+    </div>
+  </div>
+
+  <form id="consultForm" class="card" onsubmit="return false;">
+    <div class="card-title">📝 상담 정보 입력</div>
+
+    <div class="section-divider">📅 기본 정보</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>상담일자 *</label>
+        <input type="date" id="fDate" required>
+      </div>
+      <div class="form-group">
+        <label>상담시간</label>
+        <input type="time" id="fTime">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>학생 선택 *</label>
+        <div class="searchable-select" id="studentSelectWrap">
+          <input type="text" id="studentSearchInput" placeholder="학생 이름 검색..." autocomplete="off">
+          <input type="hidden" id="fStudentId">
+          <div class="dropdown" id="studentDropdown"></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>상담 선생님</label>
+        <select id="fCounselor"><option value="">선택</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>상담 채널</label>
+        <div class="radio-group">
+          <label><input type="radio" name="channel" value="전화"><span>📞 전화</span></label>
+          <label><input type="radio" name="channel" value="대면"><span>🤝 대면</span></label>
+          <label><input type="radio" name="channel" value="카톡"><span>💬 카톡</span></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>상담 유형</label>
+        <div class="radio-group">
+          <label><input type="radio" name="ctype" value="정기상담"><span>정기상담</span></label>
+          <label><input type="radio" name="ctype" value="수시상담"><span>수시상담</span></label>
+          <label><input type="radio" name="ctype" value="민원접수"><span>민원접수</span></label>
+          <label><input type="radio" name="ctype" value="진로상담"><span>진로상담</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-divider">💬 상담 내용</div>
+    <div class="form-group">
+      <label>상담 요약</label>
+      <textarea id="fSummary" rows="3" placeholder="상담 내용 요약..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>카테고리</label>
+      <div class="checkbox-group" id="fCategories">
+        <label><input type="checkbox" value="칭찬"><span>😊 칭찬</span></label>
+        <label><input type="checkbox" value="건의사항"><span>💡 건의사항</span></label>
+        <label><input type="checkbox" value="요청사항"><span>📌 요청사항</span></label>
+        <label><input type="checkbox" value="불만사항"><span>⚠️ 불만사항</span></label>
+        <label><input type="checkbox" value="진로입시"><span>🎯 진로입시</span></label>
+      </div>
+    </div>
+
+    <div class="section-divider">😊 감정 분석</div>
+    <div class="form-group">
+      <label>감정 지수</label>
+      <div class="radio-group">
+        <label><input type="radio" name="sentiment" value="매우만족"><span>😄 매우만족</span></label>
+        <label><input type="radio" name="sentiment" value="만족"><span>🙂 만족</span></label>
+        <label><input type="radio" name="sentiment" value="보통"><span>😐 보통</span></label>
+        <label><input type="radio" name="sentiment" value="불만"><span>😟 불만</span></label>
+        <label><input type="radio" name="sentiment" value="매우불만"><span>😡 매우불만</span></label>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>감정 변화</label><input type="text" id="fSentimentChange" placeholder="예: 초반 불만 → 후반 만족"></div>
+      <div class="form-group"><label>감정 키워드</label><input type="text" id="fSentimentKeywords" placeholder="예: 불안, 기대, 감사"></div>
+    </div>
+
+    <div class="section-divider">📋 상세 내용</div>
+    <div class="form-group"><label>칭찬 / 좋은 점</label><textarea id="fPraise" rows="2" placeholder="칭찬 내용..."></textarea></div>
+    <div class="form-group"><label>불만 / 개선점</label><textarea id="fComplaints" rows="2" placeholder="불만 사항..."></textarea></div>
+    <div class="form-group"><label>요청 / 건의</label><textarea id="fRequests" rows="2" placeholder="요청 사항..."></textarea></div>
+    <div class="form-group"><label>핵심 키워드</label><input type="text" id="fKeywords" placeholder="쉼표로 구분 (예: 수학성적, 자습실, 보충수업)"></div>
+
+    <div class="section-divider">🚨 이탈 위험</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>이탈 위험도</label>
+        <div class="radio-group">
+          <label><input type="radio" name="churn" value="낮음"><span>🟢 낮음</span></label>
+          <label><input type="radio" name="churn" value="주의"><span>🟡 주의</span></label>
+          <label><input type="radio" name="churn" value="높음"><span>🟠 높음</span></label>
+          <label><input type="radio" name="churn" value="긴급"><span>🔴 긴급</span></label>
+        </div>
+      </div>
+      <div class="form-group"><label>이탈 판단 근거</label><input type="text" id="fChurnReason" placeholder="이탈 위험 판단 근거..."></div>
+    </div>
+
+    <div class="section-divider">🎯 후속 조치</div>
+    <div id="actionItemsContainer"></div>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="addActionItemRow()" style="margin-bottom:16px;">+ 후속 조치 추가</button>
+
+    <div class="collapsible-header" onclick="toggleCollapsible(this)">Gemini 원본 분석 결과</div>
+    <div class="collapsible-body">
+      <textarea id="fRawAnalysis" rows="5" placeholder="Gemini 원본 결과..."></textarea>
+    </div>
+
+    <div style="margin-top:20px; display:flex; gap:8px;">
+      <button type="button" class="btn btn-primary btn-lg" id="btnSave" onclick="saveConsultation()">💾 저장</button>
+      <button type="button" class="btn btn-secondary btn-lg" onclick="resetForm()">초기화</button>
+    </div>
+  </form>
+</div>
+
+<!-- ═══ 탭 3: 상담 목록 ═══ -->
+<div class="tab-content" id="tab-list">
+  <div class="card">
+    <div class="filter-bar">
+      <div class="form-group"><label>학생 검색</label><input type="text" id="filterName" placeholder="학생 이름..." style="width:140px;"></div>
+      <div class="form-group"><label>시작일</label><input type="date" id="filterFrom" style="width:150px;"></div>
+      <div class="form-group"><label>종료일</label><input type="date" id="filterTo" style="width:150px;"></div>
+      <div class="form-group"><label>강사</label><select id="filterCounselor" style="width:110px;"><option value="">전체</option></select></div>
+      <div class="form-group"><label>감정</label>
+        <select id="filterSentiment" style="width:110px;">
+          <option value="">전체</option><option>매우만족</option><option>만족</option><option>보통</option><option>불만</option><option>매우불만</option>
+        </select>
+      </div>
+      <div class="form-group"><label>위험도</label>
+        <select id="filterChurn" style="width:100px;">
+          <option value="">전체</option><option>낮음</option><option>주의</option><option>높음</option><option>긴급</option>
+        </select>
+      </div>
+      <div class="form-group" style="align-self:flex-end;"><button class="btn btn-primary btn-sm" onclick="loadConsultationList()">🔍 검색</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>날짜</th><th>학생</th><th>선생님</th><th>카테고리</th><th>감정</th><th>위험도</th></tr></thead>
+        <tbody id="consultList"></tbody>
+      </table>
+    </div>
+    <div id="listLoading" class="loading-spinner" style="display:none;text-align:center;padding:24px;color:var(--text-muted);">불러오는 중...</div>
+    <div id="listEmpty" style="display:none;text-align:center;padding:32px;color:var(--text-muted);">상담 기록이 없습니다.</div>
+  </div>
+</div>
+
+<!-- ═══ 탭 4: 학생별 이력 ═══ -->
+<div class="tab-content" id="tab-history">
+  <div class="card">
+    <div class="form-group">
+      <label>학생 선택</label>
+      <div class="searchable-select" id="historyStudentWrap">
+        <input type="text" id="historyStudentInput" placeholder="학생 이름 검색..." autocomplete="off">
+        <input type="hidden" id="historyStudentId">
+        <div class="dropdown" id="historyStudentDropdown"></div>
+      </div>
+    </div>
+  </div>
+  <div id="historyContent" style="display:none;">
+    <div class="student-summary">
+      <div class="item"><div class="label">총 상담 횟수</div><div class="value" id="hTotal">0</div></div>
+      <div class="item"><div class="label">최근 상담일</div><div class="value" id="hLastDate" style="font-size:16px;">-</div></div>
+      <div class="item"><div class="label">현재 이탈 위험도</div><div class="value" id="hChurn">-</div></div>
+    </div>
+    <div class="card"><div class="card-title">📈 감정지수 변화 추이</div><div id="hSentimentFlow" style="font-size:22px;letter-spacing:6px;"></div></div>
+    <div class="card"><div class="card-title">🔑 핵심 키워드 모음</div><div id="hKeywords" class="keyword-cloud"></div></div>
+    <div class="card"><div class="card-title">📅 상담 이력</div><div class="timeline" id="hTimeline"></div></div>
+  </div>
+</div>
+
+<!-- ═══ 탭 5: 후속 조치 ═══ -->
+<div class="tab-content" id="tab-actions">
+  <div class="card">
+    <div class="filter-bar">
+      <div class="form-group"><label>상태</label>
+        <select id="actionFilter" onchange="loadActionItems()" style="width:130px;">
+          <option value="">전체</option><option value="미처리">미처리</option><option value="진행중">진행중</option><option value="완료">완료</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>조치 내용</th><th>학생</th><th>담당자</th><th>기한</th><th>상태</th><th>메모</th></tr></thead>
+        <tbody id="actionList"></tbody>
+      </table>
+    </div>
+    <div id="actionLoading" style="display:none;text-align:center;padding:24px;color:var(--text-muted);">불러오는 중...</div>
+    <div id="actionEmpty" style="display:none;text-align:center;padding:32px;color:var(--text-muted);">후속 조치가 없습니다.</div>
+  </div>
+</div>
+
+<!-- ═══ 모달: 상세 ═══ -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">상담 상세</h3>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div id="modalBody"></div>
+    <div style="margin-top:20px;display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-secondary btn-sm" onclick="editConsultation()">✏️ 수정</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteConsultation()">🗑️ 삭제</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ 모달: 완료 메모 ═══ -->
+<div class="modal-overlay" id="resultModal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h3>✅ 처리 결과 메모</h3>
+      <button class="modal-close" onclick="closeResultModal()">&times;</button>
+    </div>
+    <div class="form-group"><textarea id="resultNote" rows="3" placeholder="처리 결과를 입력하세요..."></textarea></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-success btn-sm" onclick="confirmComplete()">완료 처리</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeResultModal()">취소</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+// 설정
+// ═══════════════════════════════════════
+const SUPABASE_URL = 'https://bczhuyuundalqqzwyqmt.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjemh1eXV1bmRhbHFxend5cW10Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUzMjk0NzcsImV4cCI6MjA4MDkwNTQ3N30.0F6eXnmupD1_cODy2au_mUlvGFWv6U5r1U13gQJTA7E';
+const COUNSELORS = ['방기화', '김인후', '박진환', '김대근'];
+const SENTIMENT_EMOJI = { '매우만족':'😄', '만족':'🙂', '보통':'😐', '불만':'😟', '매우불만':'😡' };
+const SENTIMENT_SCORE = { '매우만족':5, '만족':4, '보통':3, '불만':2, '매우불만':1 };
+const CHURN_ICON = { '낮음':'🟢', '주의':'🟡', '높음':'🟠', '긴급':'🔴' };
+
+// ═══════════════════════════════════════
+// Supabase 초기화
+// ═══════════════════════════════════════
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let students = [];
+let currentDetailId = null;
+let pendingCompleteId = null;
+
+// ═══════════════════════════════════════
+// 초기화
+// ═══════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    initTabs();
+    initCounselorDropdowns();
+    setDefaultDate();
+    await loadStudents();
+    await loadDashboard();
+  } catch(e) {
+    console.error('초기화 오류:', e);
+    showToast('초기화 오류: ' + e.message, 'error');
+  }
+});
+
+function initTabs() {
+  document.querySelectorAll('.tab-nav button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      const tab = btn.dataset.tab;
+      if (tab === 'dashboard') loadDashboard();
+      else if (tab === 'list') loadConsultationList();
+      else if (tab === 'actions') loadActionItems();
+    });
+  });
+}
+
+function initCounselorDropdowns() {
+  [document.getElementById('fCounselor'), document.getElementById('filterCounselor')].forEach(sel => {
+    if (!sel) return;
+    COUNSELORS.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+  });
+}
+
+function setDefaultDate() { document.getElementById('fDate').value = new Date().toISOString().split('T')[0]; }
+
+// ═══════════════════════════════════════
+// 토스트
+// ═══════════════════════════════════════
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function toggleCollapsible(el) { el.classList.toggle('open'); el.nextElementSibling.classList.toggle('open'); }
+
+// ═══════════════════════════════════════
+// 학생 데이터
+// ═══════════════════════════════════════
+async function loadStudents() {
+  const { data, error } = await db.from('students').select('id, student_name').order('student_name');
+  if (error) { showToast('학생 목록 로드 실패: ' + error.message, 'error'); return; }
+  students = data || [];
+  setupSearchableSelect('studentSearchInput', 'studentDropdown', 'fStudentId', students);
+  setupSearchableSelect('historyStudentInput', 'historyStudentDropdown', 'historyStudentId', students, loadStudentHistory);
+}
+
+function setupSearchableSelect(inputId, dropdownId, hiddenId, items, onSelect) {
+  const input = document.getElementById(inputId);
+  const dropdown = document.getElementById(dropdownId);
+  const hidden = document.getElementById(hiddenId);
+  function render(filter = '') {
+    const filtered = items.filter(s => s.student_name.includes(filter));
+    dropdown.innerHTML = '';
+    filtered.forEach(s => {
+      const div = document.createElement('div');
+      div.className = 'dropdown-item'; div.textContent = s.student_name;
+      div.addEventListener('click', () => {
+        input.value = s.student_name; hidden.value = s.id;
+        dropdown.classList.remove('open');
+        if (onSelect) onSelect(s.id);
+      });
+      dropdown.appendChild(div);
+    });
+    if (filtered.length === 0) dropdown.innerHTML = '<div class="dropdown-item" style="color:var(--text-muted);">검색 결과 없음</div>';
+  }
+  input.addEventListener('focus', () => { render(input.value); dropdown.classList.add('open'); });
+  input.addEventListener('input', () => { hidden.value = ''; render(input.value); dropdown.classList.add('open'); });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#' + inputId) && !e.target.closest('#' + dropdownId)) dropdown.classList.remove('open');
+  });
+}
+
+function getStudentName(id) { const s = students.find(s => s.id === id); return s ? s.student_name : '(알 수 없음)'; }
+
+// ═══════════════════════════════════════
+// 대시보드
+// ═══════════════════════════════════════
+async function loadDashboard() {
+  const now = new Date();
+  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+
+  const { data: monthData } = await db.from('consultations')
+    .select('id, student_id, sentiment, categories, counselor, churn_risk, churn_reason, consultation_date, summary')
+    .gte('consultation_date', firstDay).lte('consultation_date', lastDay);
+  const consultations = monthData || [];
+  document.getElementById('statTotal').textContent = consultations.length;
+
+  const { count: pendingCount } = await db.from('action_items')
+    .select('id', { count: 'exact', head: true }).eq('status', '미처리');
+  document.getElementById('statPending').textContent = pendingCount || 0;
+
+  const sentiments = consultations.map(c => SENTIMENT_SCORE[c.sentiment]).filter(Boolean);
+  if (sentiments.length > 0) {
+    const avg = sentiments.reduce((a, b) => a + b, 0) / sentiments.length;
+    const lbl = avg >= 4.5 ? '😄' : avg >= 3.5 ? '🙂' : avg >= 2.5 ? '😐' : avg >= 1.5 ? '😟' : '😡';
+    document.getElementById('statSentiment').textContent = lbl + ' ' + avg.toFixed(1);
+  } else { document.getElementById('statSentiment').textContent = '-'; }
+
+  const churnStudents = consultations.filter(c => c.churn_risk && c.churn_risk !== '낮음');
+  document.getElementById('statChurn').textContent = [...new Set(churnStudents.map(c => c.student_id))].length;
+
+  const catCount = {};
+  consultations.forEach(c => { (c.categories || []).forEach(cat => { catCount[cat] = (catCount[cat] || 0) + 1; }); });
+  renderBarChart('chartCategory', catCount);
+
+  const counselorCount = {};
+  consultations.forEach(c => { if (c.counselor) counselorCount[c.counselor] = (counselorCount[c.counselor] || 0) + 1; });
+  renderBarChart('chartCounselor', counselorCount);
+
+  const { data: recent } = await db.from('consultations')
+    .select('id, consultation_date, student_id, summary, sentiment')
+    .order('consultation_date', { ascending: false }).limit(5);
+  const recentTbody = document.getElementById('recentList');
+  recentTbody.innerHTML = '';
+  (recent || []).forEach(c => {
+    const tr = document.createElement('tr'); tr.onclick = () => showDetail(c.id);
+    tr.innerHTML = `<td>${c.consultation_date}</td><td>${getStudentName(c.student_id)}</td>
+      <td>${(c.summary||'').substring(0,40)}${(c.summary||'').length>40?'...':''}</td>
+      <td class="badge-sentiment">${SENTIMENT_EMOJI[c.sentiment]||'-'}</td>`;
+    recentTbody.appendChild(tr);
+  });
+
+  const { data: churnData } = await db.from('consultations')
+    .select('student_id, churn_risk, churn_reason, consultation_date')
+    .in('churn_risk', ['주의','높음','긴급']).order('consultation_date', { ascending: false });
+  const churnTbody = document.getElementById('churnList');
+  churnTbody.innerHTML = '';
+  const seen = new Set();
+  (churnData || []).forEach(c => {
+    if (seen.has(c.student_id)) return; seen.add(c.student_id);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${getStudentName(c.student_id)}</td>
+      <td><span class="badge-churn churn-${c.churn_risk}">${CHURN_ICON[c.churn_risk]||''} ${c.churn_risk}</span></td>
+      <td>${c.consultation_date}</td><td>${(c.churn_reason||'').substring(0,50)}</td>`;
+    churnTbody.appendChild(tr);
+  });
+}
+
+function renderBarChart(id, data) {
+  const el = document.getElementById(id); el.innerHTML = '';
+  const max = Math.max(...Object.values(data), 1);
+  const entries = Object.entries(data).sort((a,b) => b[1]-a[1]);
+  if (!entries.length) { el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px;">데이터 없음</div>'; return; }
+  const colors = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899'];
+  entries.forEach(([label, value], i) => {
+    el.innerHTML += `<div class="bar-row"><div class="bar-label">${label}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round((value/max)*100)}%;background:${colors[i%colors.length]}"></div></div>
+      <div class="bar-value">${value}</div></div>`;
+  });
+}
+
+// ═══════════════════════════════════════
+// Gemini 파싱
+// ═══════════════════════════════════════
+function parseGemini() {
+  const raw = document.getElementById('geminiRaw').value;
+  if (!raw.trim()) { showToast('붙여넣을 텍스트가 없습니다.', 'error'); return; }
+  document.getElementById('fRawAnalysis').value = raw;
+  const sections = {};
+  const parts = raw.split(/^---(.+?)---\s*$/m);
+  for (let i = 1; i < parts.length; i += 2) { sections[parts[i].trim()] = (parts[i+1]||'').trim(); }
+
+  if (sections['상담기본정보']) {
+    const info = sections['상담기본정보'];
+    const sn = extractField(info,'학생이름') || extractField(info,'학생 이름');
+    if (sn) { const f = students.find(s => s.student_name.includes(sn.trim()));
+      if (f) { document.getElementById('studentSearchInput').value = f.student_name; document.getElementById('fStudentId').value = f.id; }
+      else document.getElementById('studentSearchInput').value = sn.trim(); }
+    const co = extractField(info,'상담선생님') || extractField(info,'상담 선생님');
+    if (co) { const sel = document.getElementById('fCounselor'); for (let o of sel.options) { if (o.value && co.includes(o.value)) { sel.value = o.value; break; } } }
+    const ct = extractField(info,'상담유형') || extractField(info,'상담 유형');
+    if (ct) setRadio('ctype', ct.trim());
+    const ch = extractField(info,'상담채널') || extractField(info,'상담 채널');
+    if (ch) setRadio('channel', ch.trim());
+  }
+  if (sections['상담요약']) document.getElementById('fSummary').value = sections['상담요약'];
+  if (sections['카테고리']) {
+    const cats = sections['카테고리'].split(/[,，、]/).map(s => s.trim());
+    document.querySelectorAll('#fCategories input[type="checkbox"]').forEach(cb => { cb.checked = cats.some(c => c.includes(cb.value) || cb.value.includes(c)); });
+  }
+  if (sections['감정분석']) {
+    const si = sections['감정분석'];
+    const sv = extractField(si,'감정지수') || extractField(si,'감정 지수'); if (sv) setRadio('sentiment', sv.trim());
+    const sc = extractField(si,'감정변화') || extractField(si,'감정 변화'); if (sc) document.getElementById('fSentimentChange').value = sc.trim();
+    const sk = extractField(si,'감정키워드') || extractField(si,'감정 키워드'); if (sk) document.getElementById('fSentimentKeywords').value = sk.trim();
+  }
+  if (sections['칭찬좋은점'] || sections['칭찬/좋은점']) document.getElementById('fPraise').value = sections['칭찬좋은점'] || sections['칭찬/좋은점'];
+  if (sections['불만개선점'] || sections['불만/개선점']) document.getElementById('fComplaints').value = sections['불만개선점'] || sections['불만/개선점'];
+  if (sections['요청건의'] || sections['요청/건의']) document.getElementById('fRequests').value = sections['요청건의'] || sections['요청/건의'];
+  if (sections['핵심키워드'] || sections['핵심 키워드']) document.getElementById('fKeywords').value = sections['핵심키워드'] || sections['핵심 키워드'];
+  if (sections['이탈위험도'] || sections['이탈 위험도']) {
+    const ci = sections['이탈위험도'] || sections['이탈 위험도'];
+    const rv = extractField(ci,'위험도') || extractField(ci,'이탈위험도') || extractField(ci,'이탈 위험도');
+    if (rv) setRadio('churn', rv.trim());
+    else ['긴급','높음','주의','낮음'].forEach(l => { if (ci.includes(l)) setRadio('churn', l); });
+    const rr = extractField(ci,'판단근거') || extractField(ci,'판단 근거') || extractField(ci,'근거');
+    if (rr) document.getElementById('fChurnReason').value = rr.trim();
+  }
+  if (sections['후속조치'] || sections['후속 조치']) parseActionItems(sections['후속조치'] || sections['후속 조치']);
+  showToast('자동 채우기 완료! 내용을 확인 후 저장하세요.');
+}
+
+function extractField(text, name) { const m = text.match(new RegExp(name + '\\s*[:：]\\s*(.+)', 'i')); return m ? m[1].trim() : null; }
+function setRadio(name, value) { document.querySelectorAll(`input[name="${name}"]`).forEach(r => { if (r.value === value || value.includes(r.value)) r.checked = true; }); }
+
+function parseActionItems(text) {
+  const container = document.getElementById('actionItemsContainer'); container.innerHTML = '';
+  text.split('\n').filter(l => l.trim()).forEach(line => {
+    let cleaned = line.replace(/^\d+[\.\)]\s*/, '').trim(); if (!cleaned) return;
+    const parts = cleaned.split('|').map(s => s.trim());
+    let assignee = '', dueDate = '';
+    if (parts.length >= 2) { const ap = parts[1].replace(/담당\s*[:：]?\s*/i,'').trim(); assignee = COUNSELORS.find(c => ap.includes(c)) || ap; }
+    if (parts.length >= 3) { const dm = parts[2].match(/(\d{4}-\d{2}-\d{2})/); if (dm) dueDate = dm[1]; }
+    addActionItemRow(parts[0]||'', assignee, dueDate);
+  });
+}
+
+// ═══════════════════════════════════════
+// 후속 조치 행
+// ═══════════════════════════════════════
+function addActionItemRow(desc='', assignee='', dueDate='') {
+  const container = document.getElementById('actionItemsContainer');
+  const row = document.createElement('div'); row.className = 'action-item-row';
+  row.innerHTML = `<input type="text" placeholder="조치 내용" value="${escapeHtml(desc)}">
+    <select>${['<option value="">담당자</option>',...COUNSELORS.map(c=>`<option value="${c}" ${c===assignee?'selected':''}>${c}</option>`)].join('')}</select>
+    <input type="date" value="${dueDate}">
+    <button type="button" class="remove-action" onclick="this.parentElement.remove()">&times;</button>`;
+  container.appendChild(row);
+}
+
+// ═══════════════════════════════════════
+// 상담 저장
+// ═══════════════════════════════════════
+async function saveConsultation() {
+  const studentId = document.getElementById('fStudentId').value;
+  const date = document.getElementById('fDate').value;
+  if (!studentId) { showToast('학생을 선택해주세요.', 'error'); return; }
+  if (!date) { showToast('상담일자를 입력해주세요.', 'error'); return; }
+  const btn = document.getElementById('btnSave'); btn.disabled = true; btn.textContent = '저장 중...';
+  try {
+    const categories = []; document.querySelectorAll('#fCategories input:checked').forEach(cb => categories.push(cb.value));
+    const consultation = {
+      student_id: studentId, consultation_date: date,
+      consultation_time: document.getElementById('fTime').value || null,
+      counselor: document.getElementById('fCounselor').value || null,
+      channel: getRadioValue('channel'), consultation_type: getRadioValue('ctype'),
+      summary: document.getElementById('fSummary').value || null,
+      categories: categories.length > 0 ? categories : null,
+      sentiment: getRadioValue('sentiment'),
+      sentiment_change: document.getElementById('fSentimentChange').value || null,
+      sentiment_keywords: document.getElementById('fSentimentKeywords').value || null,
+      praise: document.getElementById('fPraise').value || null,
+      complaints: document.getElementById('fComplaints').value || null,
+      requests: document.getElementById('fRequests').value || null,
+      keywords: document.getElementById('fKeywords').value || null,
+      churn_risk: getRadioValue('churn'),
+      churn_reason: document.getElementById('fChurnReason').value || null,
+      raw_analysis: document.getElementById('fRawAnalysis').value || null,
+    };
+    const editId = document.getElementById('consultForm').dataset.editId;
+    let consultationId;
+    if (editId) {
+      const { error } = await db.from('consultations').update(consultation).eq('id', editId);
+      if (error) throw error; consultationId = editId;
+      await db.from('action_items').delete().eq('consultation_id', editId);
+    } else {
+      const { data, error } = await db.from('consultations').insert(consultation).select('id').single();
+      if (error) throw error; consultationId = data.id;
+    }
+    const actionRows = document.querySelectorAll('#actionItemsContainer .action-item-row');
+    const actionItems = [];
+    actionRows.forEach(row => {
+      const inputs = row.querySelectorAll('input, select');
+      const desc = inputs[0].value.trim(); if (!desc) return;
+      actionItems.push({ consultation_id: consultationId, description: desc, assignee: inputs[1].value||null, due_date: inputs[2].value||null, status: '미처리' });
+    });
+    if (actionItems.length > 0) { const { error } = await db.from('action_items').insert(actionItems); if (error) throw error; }
+    showToast(editId ? '상담이 수정되었습니다.' : '상담이 저장되었습니다.');
+    resetForm(); delete document.getElementById('consultForm').dataset.editId;
+  } catch (err) { showToast('저장 실패: ' + err.message, 'error'); }
+  finally { btn.disabled = false; btn.textContent = '💾 저장'; }
+}
+
+function getRadioValue(name) { const c = document.querySelector(`input[name="${name}"]:checked`); return c ? c.value : null; }
+
+function resetForm() {
+  document.getElementById('consultForm').reset();
+  document.getElementById('fStudentId').value = '';
+  document.getElementById('studentSearchInput').value = '';
+  document.getElementById('actionItemsContainer').innerHTML = '';
+  document.getElementById('geminiRaw').value = '';
+  document.getElementById('fRawAnalysis').value = '';
+  delete document.getElementById('consultForm').dataset.editId;
+  setDefaultDate(); document.getElementById('btnSave').textContent = '💾 저장';
+}
+
+// ═══════════════════════════════════════
+// 상담 목록
+// ═══════════════════════════════════════
+async function loadConsultationList() {
+  const tbody = document.getElementById('consultList');
+  const loading = document.getElementById('listLoading');
+  const empty = document.getElementById('listEmpty');
+  tbody.innerHTML = ''; loading.style.display = 'block'; empty.style.display = 'none';
+  try {
+    let query = db.from('consultations').select('*').order('consultation_date', { ascending: false });
+    const fFrom = document.getElementById('filterFrom').value;
+    const fTo = document.getElementById('filterTo').value;
+    const fCo = document.getElementById('filterCounselor').value;
+    const fSe = document.getElementById('filterSentiment').value;
+    const fCh = document.getElementById('filterChurn').value;
+    const fNm = document.getElementById('filterName').value.trim();
+    if (fFrom) query = query.gte('consultation_date', fFrom);
+    if (fTo) query = query.lte('consultation_date', fTo);
+    if (fCo) query = query.eq('counselor', fCo);
+    if (fSe) query = query.eq('sentiment', fSe);
+    if (fCh) query = query.eq('churn_risk', fCh);
+    const { data, error } = await query; if (error) throw error;
+    let list = data || [];
+    if (fNm) list = list.filter(c => getStudentName(c.student_id).includes(fNm));
+    loading.style.display = 'none';
+    if (!list.length) { empty.style.display = 'block'; return; }
+    list.forEach(c => {
+      const tr = document.createElement('tr'); tr.onclick = () => showDetail(c.id);
+      tr.innerHTML = `<td>${c.consultation_date}</td><td>${getStudentName(c.student_id)}</td><td>${c.counselor||'-'}</td>
+        <td>${(c.categories||[]).map(cat=>`<span class="tag tag-cat">${cat}</span>`).join('')||'-'}</td>
+        <td class="badge-sentiment">${SENTIMENT_EMOJI[c.sentiment]||'-'}</td>
+        <td>${c.churn_risk?`<span class="badge-churn churn-${c.churn_risk}">${CHURN_ICON[c.churn_risk]||''} ${c.churn_risk}</span>`:'-'}</td>`;
+      tbody.appendChild(tr);
+    });
+  } catch (err) { loading.style.display = 'none'; showToast('목록 로드 실패: '+err.message, 'error'); }
+}
+
+// ═══════════════════════════════════════
+// 상세 모달
+// ═══════════════════════════════════════
+async function showDetail(id) {
+  currentDetailId = id;
+  const { data: c, error } = await db.from('consultations').select('*').eq('id', id).single();
+  if (error) { showToast('상세 로드 실패', 'error'); return; }
+  const { data: actions } = await db.from('action_items').select('*').eq('consultation_id', id).order('created_at');
+  const studentName = getStudentName(c.student_id);
+  document.getElementById('modalTitle').textContent = `${studentName} - ${c.consultation_date}`;
+  let html = '';
+  const sec = (t, v) => { if (!v) return ''; return `<div class="modal-section"><h4>${t}</h4><p>${escapeHtml(v)}</p></div>`; };
+  html += `<div class="modal-section"><h4>기본 정보</h4><p>상담일: ${c.consultation_date}${c.consultation_time?' '+c.consultation_time:''}<br>선생님: ${c.counselor||'-'} | 채널: ${c.channel||'-'} | 유형: ${c.consultation_type||'-'}</p></div>`;
+  if (c.categories?.length) html += `<div class="modal-section"><h4>카테고리</h4><p>${c.categories.map(cat=>`<span class="tag tag-cat">${cat}</span>`).join('')}</p></div>`;
+  html += sec('상담 요약', c.summary);
+  if (c.sentiment) html += `<div class="modal-section"><h4>감정 분석</h4><p>감정지수: ${SENTIMENT_EMOJI[c.sentiment]||''} ${c.sentiment}${c.sentiment_change?'<br>변화: '+escapeHtml(c.sentiment_change):''}${c.sentiment_keywords?'<br>키워드: '+escapeHtml(c.sentiment_keywords):''}</p></div>`;
+  html += sec('칭찬/좋은 점', c.praise); html += sec('불만/개선점', c.complaints); html += sec('요청/건의', c.requests); html += sec('핵심 키워드', c.keywords);
+  if (c.churn_risk) html += `<div class="modal-section"><h4>이탈 위험도</h4><p><span class="badge-churn churn-${c.churn_risk}">${CHURN_ICON[c.churn_risk]||''} ${c.churn_risk}</span>${c.churn_reason?'<br>근거: '+escapeHtml(c.churn_reason):''}</p></div>`;
+  if (actions?.length) { html += `<div class="modal-section"><h4>후속 조치</h4>`; actions.forEach(a => { html += `<p style="margin-bottom:4px;">• ${escapeHtml(a.description)} (${a.assignee||'-'}, 기한: ${a.due_date||'-'}, 상태: ${a.status})</p>`; }); html += `</div>`; }
+  if (c.raw_analysis) html += `<div class="modal-section"><div class="collapsible-header" onclick="toggleCollapsible(this)">Gemini 원본 결과</div><div class="collapsible-body"><p style="font-size:12px;color:var(--text-muted);white-space:pre-wrap;">${escapeHtml(c.raw_analysis)}</p></div></div>`;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('detailModal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('detailModal').classList.remove('active'); currentDetailId = null; }
+
+// ═══════════════════════════════════════
+// 수정 / 삭제
+// ═══════════════════════════════════════
+async function editConsultation() {
+  if (!currentDetailId) return;
+  const { data: c, error } = await db.from('consultations').select('*').eq('id', currentDetailId).single();
+  if (error) { showToast('데이터 로드 실패', 'error'); return; }
+  document.querySelectorAll('.tab-nav button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector('[data-tab="register"]').classList.add('active');
+  document.getElementById('tab-register').classList.add('active');
+  document.getElementById('fDate').value = c.consultation_date || '';
+  document.getElementById('fTime').value = c.consultation_time || '';
+  if (c.student_id) { document.getElementById('fStudentId').value = c.student_id; document.getElementById('studentSearchInput').value = getStudentName(c.student_id); }
+  document.getElementById('fCounselor').value = c.counselor || '';
+  if (c.channel) setRadio('channel', c.channel);
+  if (c.consultation_type) setRadio('ctype', c.consultation_type);
+  document.getElementById('fSummary').value = c.summary || '';
+  document.querySelectorAll('#fCategories input').forEach(cb => { cb.checked = (c.categories||[]).includes(cb.value); });
+  if (c.sentiment) setRadio('sentiment', c.sentiment);
+  document.getElementById('fSentimentChange').value = c.sentiment_change || '';
+  document.getElementById('fSentimentKeywords').value = c.sentiment_keywords || '';
+  document.getElementById('fPraise').value = c.praise || '';
+  document.getElementById('fComplaints').value = c.complaints || '';
+  document.getElementById('fRequests').value = c.requests || '';
+  document.getElementById('fKeywords').value = c.keywords || '';
+  if (c.churn_risk) setRadio('churn', c.churn_risk);
+  document.getElementById('fChurnReason').value = c.churn_reason || '';
+  document.getElementById('fRawAnalysis').value = c.raw_analysis || '';
+  const { data: actions } = await db.from('action_items').select('*').eq('consultation_id', currentDetailId);
+  document.getElementById('actionItemsContainer').innerHTML = '';
+  (actions||[]).forEach(a => addActionItemRow(a.description, a.assignee, a.due_date));
+  document.getElementById('consultForm').dataset.editId = currentDetailId;
+  document.getElementById('btnSave').textContent = '✏️ 수정 저장';
+  closeModal();
+}
+
+async function deleteConsultation() {
+  if (!currentDetailId) return;
+  if (!confirm('정말 삭제하시겠습니까? 관련 후속 조치도 함께 삭제됩니다.')) return;
+  try { const { error } = await db.from('consultations').delete().eq('id', currentDetailId); if (error) throw error;
+    showToast('삭제되었습니다.'); closeModal(); loadConsultationList();
+  } catch (err) { showToast('삭제 실패: ' + err.message, 'error'); }
+}
+
+// ═══════════════════════════════════════
+// 학생별 이력
+// ═══════════════════════════════════════
+async function loadStudentHistory(studentId) {
+  const content = document.getElementById('historyContent'); content.style.display = 'none';
+  if (!studentId) return;
+  const { data, error } = await db.from('consultations').select('*').eq('student_id', studentId).order('consultation_date', { ascending: true });
+  if (error) { showToast('이력 로드 실패', 'error'); return; }
+  const list = data || []; content.style.display = 'block';
+  document.getElementById('hTotal').textContent = list.length;
+  document.getElementById('hLastDate').textContent = list.length > 0 ? list[list.length-1].consultation_date : '-';
+  const lastChurn = list.length > 0 ? list[list.length-1].churn_risk : null;
+  const hChurnEl = document.getElementById('hChurn');
+  hChurnEl.innerHTML = lastChurn ? `<span class="badge-churn churn-${lastChurn}">${CHURN_ICON[lastChurn]||''} ${lastChurn}</span>` : '-';
+  document.getElementById('hSentimentFlow').textContent = list.map(c => SENTIMENT_EMOJI[c.sentiment]||'❓').join(' → ') || '데이터 없음';
+  const allKw = new Set();
+  list.forEach(c => { if (c.keywords) c.keywords.split(/[,，、]/).forEach(k => { const t = k.trim(); if (t) allKw.add(t); }); });
+  const kwC = document.getElementById('hKeywords'); kwC.innerHTML = '';
+  if (!allKw.size) kwC.innerHTML = '<span style="color:var(--text-muted);font-size:13px;">키워드 없음</span>';
+  else allKw.forEach(kw => { kwC.innerHTML += `<span class="keyword-tag">${escapeHtml(kw)}</span>`; });
+  const timeline = document.getElementById('hTimeline'); timeline.innerHTML = '';
+  [...list].reverse().forEach(c => {
+    const cats = (c.categories||[]).map(cat=>`<span class="tag tag-cat">${cat}</span>`).join(' ');
+    const item = document.createElement('div'); item.className = 'timeline-item'; item.style.cursor = 'pointer';
+    item.onclick = () => showDetail(c.id);
+    item.innerHTML = `<div class="timeline-date">${c.consultation_date} ${c.consultation_time||''} | ${c.counselor||''} | ${c.channel||''}</div>
+      <div class="timeline-summary">${escapeHtml((c.summary||'').substring(0,100))}${(c.summary||'').length>100?'...':''}</div>
+      <div>${cats} ${SENTIMENT_EMOJI[c.sentiment]||''} ${c.churn_risk?`<span class="badge-churn churn-${c.churn_risk}">${c.churn_risk}</span>`:''}</div>`;
+    timeline.appendChild(item);
+  });
+}
+
+// ═══════════════════════════════════════
+// 후속 조치
+// ═══════════════════════════════════════
+async function loadActionItems() {
+  const tbody = document.getElementById('actionList');
+  const loading = document.getElementById('actionLoading');
+  const empty = document.getElementById('actionEmpty');
+  tbody.innerHTML = ''; loading.style.display = 'block'; empty.style.display = 'none';
+  try {
+    const filter = document.getElementById('actionFilter').value;
+    let query = db.from('action_items').select('*, consultations(student_id, consultation_date)').order('due_date', { ascending: true });
+    if (filter) query = query.eq('status', filter);
+    const { data, error } = await query; if (error) throw error;
+    loading.style.display = 'none'; const list = data || [];
+    if (!list.length) { empty.style.display = 'block'; return; }
+    const today = new Date().toISOString().split('T')[0];
+    list.forEach(a => {
+      const tr = document.createElement('tr');
+      const isOverdue = a.due_date && a.due_date < today && a.status !== '완료';
+      if (isOverdue) tr.className = 'overdue';
+      const sId = a.consultations?.student_id;
+      tr.innerHTML = `<td>${escapeHtml(a.description||'')}</td><td>${sId?getStudentName(sId):'-'}</td><td>${a.assignee||'-'}</td>
+        <td>${a.due_date||'-'}${isOverdue?' ⚠️':''}</td>
+        <td><select class="status-select" onchange="changeActionStatus('${a.id}',this.value)" ${a.status==='완료'?'disabled':''}>
+          <option value="미처리" ${a.status==='미처리'?'selected':''}>미처리</option>
+          <option value="진행중" ${a.status==='진행중'?'selected':''}>진행중</option>
+          <option value="완료" ${a.status==='완료'?'selected':''}>완료</option></select></td>
+        <td>${a.status==='완료'&&a.result_note?`<span style="font-size:12px;color:var(--text-muted);">${escapeHtml(a.result_note)}</span>`:''}</td>`;
+      tbody.appendChild(tr);
+    });
+  } catch (err) { loading.style.display = 'none'; showToast('후속 조치 로드 실패: '+err.message, 'error'); }
+}
+
+async function changeActionStatus(id, newStatus) {
+  if (newStatus === '완료') { pendingCompleteId = id; document.getElementById('resultNote').value = ''; document.getElementById('resultModal').classList.add('active'); return; }
+  try { const { error } = await db.from('action_items').update({ status: newStatus, completed_at: null, result_note: null }).eq('id', id);
+    if (error) throw error; showToast('상태가 변경되었습니다.'); loadActionItems();
+  } catch (err) { showToast('상태 변경 실패: '+err.message, 'error'); loadActionItems(); }
+}
+
+async function confirmComplete() {
+  if (!pendingCompleteId) return;
+  const note = document.getElementById('resultNote').value;
+  try { const { error } = await db.from('action_items').update({ status: '완료', completed_at: new Date().toISOString(), result_note: note||null }).eq('id', pendingCompleteId);
+    if (error) throw error; showToast('완료 처리되었습니다.'); closeResultModal(); loadActionItems();
+  } catch (err) { showToast('완료 처리 실패: '+err.message, 'error'); }
+}
+
+function closeResultModal() { document.getElementById('resultModal').classList.remove('active'); pendingCompleteId = null; }
+
+// ═══════════════════════════════════════
+// 유틸리티
+// ═══════════════════════════════════════
+function escapeHtml(text) { if (!text) return ''; const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+
+document.getElementById('detailModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+document.getElementById('resultModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeResultModal(); });
+</script>
+</body>
+</html>
